@@ -7,7 +7,7 @@ Màn hình OLED:
 - Sửa hình/khung hình: chỉnh `tools/gen_finger.py`; nhịp hoạt hình ở mảng `finger_steps` trong `src/status_screen.c`. Sau khi chỉnh generator, chạy `python3 tools/gen_finger.py --preview` để xem, rồi `python3 tools/gen_finger.py` để sinh lại `src/finger_img.c`.
 - Đổi chữ: sửa `CONFIG_CUSTOM_OLED_NAME` trong `config/corne.conf`.
 - Đổi bố cục: sửa `src/status_screen.c`.
-- Keymap: chưa có `config/corne.keymap`, nên dùng keymap mặc định của ZMK cho Corne.
+- Keymap: `config/corne.keymap` (keymap mặc định của ZMK cho Corne, thêm tên layer Base/Lower/Raise để hiện trên màn).
 
 ## Build và nạp
 1. Đẩy repo lên GitHub, vào tab **Actions** và tải artifact `firmware`.
