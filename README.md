@@ -1,8 +1,8 @@
 # zmk-config cho Corne (OLED 128x32)
 
 Màn hình OLED:
-- Nửa trái: kết nối, pin, layer và chữ **duclv** ở giữa dòng trên.
-- Nửa phải: hoạt hình bàn tay giơ ngón giữa (nắm tay, ngón giữa bật lên, tia sáng nhấp nháy, gập xuống, lặp lại); kết nối và pin thu nhỏ ở mép trái. Khi bàn phím rảnh, hoạt hình dừng lại.
+- Nửa trái: hoạt hình bàn tay giơ ngón giữa (nắm tay, ngón giữa bật lên, tia sáng nhấp nháy, gập xuống, lặp lại). Cột trái thu nhỏ: kết nối và pin ở trên, tên layer ở dưới. Khi bàn phím rảnh, hoạt hình dừng lại.
+- Nửa phải: kết nối, pin và chữ **duclv**.
 
 - Sửa hình/khung hình: chỉnh `tools/gen_finger.py`; nhịp hoạt hình ở mảng `finger_steps` trong `src/status_screen.c`. Sau khi chỉnh generator, chạy `python3 tools/gen_finger.py --preview` để xem, rồi `python3 tools/gen_finger.py` để sinh lại `src/finger_img.c`.
 - Đổi chữ: sửa `CONFIG_CUSTOM_OLED_NAME` trong `config/corne.conf`.

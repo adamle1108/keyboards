@@ -1,24 +1,29 @@
 /*
  * Màn hình OLED 128x32 cho Corne.
  *
- * - Nửa trái (central): các widget trạng thái mặc định của ZMK (kết nối, pin, layer),
- *   thêm tên (CONFIG_CUSTOM_OLED_NAME, mặc định "duclv") ở giữa dòng trên.
- * - Nửa phải (peripheral): hoạt hình bàn tay giơ ngón giữa (khung hình trong
+ * - Nửa trái (central): hoạt hình bàn tay giơ ngón giữa (khung hình trong
  *   src/finger_img.c, sinh bởi tools/gen_finger.py): nắm tay -> ngón giữa bật lên ->
- *   tia sáng nhấp nháy -> giữ -> gập xuống, lặp lại. Kết nối và pin thu nhỏ ở mép trái.
- *   Khi bàn phím rảnh (màn tắt) hoạt hình dừng ở khung giơ thẳng để đỡ tốn pin.
+ *   tia sáng nhấp nháy -> giữ -> gập xuống, lặp lại. Cột bên trái thu nhỏ: kết nối
+ *   (USB/BT) và pin ở dòng trên, tên layer ở dòng dưới. Khi bàn phím rảnh, hoạt hình
+ *   dừng ở khung giơ thẳng để đỡ tốn pin.
+ * - Nửa phải (peripheral): kết nối, pin và tên (CONFIG_CUSTOM_OLED_NAME, mặc định "duclv").
  *
  * SPDX-License-Identifier: MIT
  */
 
+#include <stdio.h>
+
+#include <zephyr/kernel.h>
+
 #include <zmk/display/widgets/output_status.h>
 #include <zmk/display/widgets/peripheral_status.h>
 #include <zmk/display/widgets/battery_status.h>
-#include <zmk/display/widgets/layer_status.h>
 #include <zmk/display/status_screen.h>
-
-#include <zephyr/kernel.h>
+#include <zmk/display.h>
 #include <zmk/activity.h>
+#include <zmk/event_manager.h>
+#include <zmk/events/layer_state_changed.h>
+#include <zmk/keymap.h>
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
@@ -29,44 +34,52 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 static struct zmk_widget_battery_status battery_status_widget;
 #endif
 
+#if IS_CENTRAL_HALF
+/* ------------------------------------------------------------------------- */
+/* Nửa trái                                                                    */
+/* ------------------------------------------------------------------------- */
+
 #if IS_ENABLED(CONFIG_ZMK_WIDGET_OUTPUT_STATUS)
 static struct zmk_widget_output_status output_status_widget;
 #endif
 
-#if IS_ENABLED(CONFIG_ZMK_WIDGET_PERIPHERAL_STATUS)
-static struct zmk_widget_peripheral_status peripheral_status_widget;
-#endif
+#define SIDE_COLUMN_W 52 /* phần màn bên trái bàn tay */
 
-#if IS_ENABLED(CONFIG_ZMK_WIDGET_LAYER_STATUS)
-static struct zmk_widget_layer_status layer_status_widget;
-#endif
+/* --- Tên layer gọn (không có biểu tượng bàn phím, cắt cho vừa cột) --- */
 
-#if IS_CENTRAL_HALF
+static lv_obj_t *layer_label;
 
-static void create_central_screen(lv_obj_t *screen) {
-#if IS_ENABLED(CONFIG_ZMK_WIDGET_BATTERY_STATUS)
-    zmk_widget_battery_status_init(&battery_status_widget, screen);
-    lv_obj_align(zmk_widget_battery_status_obj(&battery_status_widget), LV_ALIGN_TOP_RIGHT, 0, 0);
-#endif
+struct short_layer_state {
+    zmk_keymap_layer_index_t index;
+    const char *name;
+};
 
-#if IS_ENABLED(CONFIG_ZMK_WIDGET_OUTPUT_STATUS)
-    zmk_widget_output_status_init(&output_status_widget, screen);
-    lv_obj_align(zmk_widget_output_status_obj(&output_status_widget), LV_ALIGN_TOP_LEFT, 0, 0);
-#endif
-
-#if IS_ENABLED(CONFIG_ZMK_WIDGET_LAYER_STATUS)
-    zmk_widget_layer_status_init(&layer_status_widget, screen);
-    lv_obj_set_style_text_font(zmk_widget_layer_status_obj(&layer_status_widget),
-                               lv_theme_get_font_small(screen), LV_PART_MAIN);
-    lv_obj_align(zmk_widget_layer_status_obj(&layer_status_widget), LV_ALIGN_BOTTOM_LEFT, 0, 0);
-#endif
-
-    lv_obj_t *name_label = lv_label_create(screen);
-    lv_label_set_text(name_label, CONFIG_CUSTOM_OLED_NAME);
-    lv_obj_align(name_label, LV_ALIGN_TOP_MID, 0, 0);
+static void short_layer_update_cb(struct short_layer_state state) {
+    if (layer_label == NULL) {
+        return;
+    }
+    if (state.name != NULL && state.name[0] != '\0') {
+        lv_label_set_text(layer_label, state.name);
+    } else {
+        char text[12];
+        snprintf(text, sizeof(text), "Layer %d", (int)state.index);
+        lv_label_set_text(layer_label, text);
+    }
 }
 
-#else /* nửa phải */
+static struct short_layer_state short_layer_get_state(const zmk_event_t *eh) {
+    zmk_keymap_layer_index_t index = zmk_keymap_highest_layer_active();
+    return (struct short_layer_state){
+        .index = index,
+        .name = zmk_keymap_layer_name(zmk_keymap_layer_index_to_id(index)),
+    };
+}
+
+ZMK_DISPLAY_WIDGET_LISTENER(widget_short_layer, struct short_layer_state, short_layer_update_cb,
+                            short_layer_get_state)
+ZMK_SUBSCRIPTION(widget_short_layer, zmk_layer_state_changed);
+
+/* --- Hoạt hình bàn tay --- */
 
 LV_IMG_DECLARE(finger_fist);
 LV_IMG_DECLARE(finger_half);
@@ -117,27 +130,61 @@ static void finger_tick_cb(lv_timer_t *timer) {
     finger_index = (finger_index + 1) % ARRAY_SIZE(finger_steps);
 }
 
-static void create_peripheral_screen(lv_obj_t *screen) {
+static void create_central_screen(lv_obj_t *screen) {
+    const lv_font_t *small = lv_theme_get_font_small(screen);
+
     /* Bàn tay sát mép phải (đầu ngón tay hướng về phía đầu cắm cáp). */
     finger_obj = lv_img_create(screen);
     lv_img_set_src(finger_obj, &finger_fist);
     lv_obj_align(finger_obj, LV_ALIGN_RIGHT_MID, 0, 0);
     lv_timer_create(finger_tick_cb, finger_steps[0].ms, NULL);
 
+#if IS_ENABLED(CONFIG_ZMK_WIDGET_OUTPUT_STATUS)
+    zmk_widget_output_status_init(&output_status_widget, screen);
+    lv_obj_set_style_text_font(zmk_widget_output_status_obj(&output_status_widget), small,
+                               LV_PART_MAIN);
+    lv_obj_align(zmk_widget_output_status_obj(&output_status_widget), LV_ALIGN_TOP_LEFT, 0, 0);
+#endif
+
+#if IS_ENABLED(CONFIG_ZMK_WIDGET_BATTERY_STATUS)
+    zmk_widget_battery_status_init(&battery_status_widget, screen);
+    lv_obj_set_style_text_font(zmk_widget_battery_status_obj(&battery_status_widget), small,
+                               LV_PART_MAIN);
+    lv_obj_align(zmk_widget_battery_status_obj(&battery_status_widget), LV_ALIGN_TOP_LEFT, 24, 0);
+#endif
+
+    layer_label = lv_label_create(screen);
+    lv_obj_set_style_text_font(layer_label, small, LV_PART_MAIN);
+    lv_label_set_long_mode(layer_label, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(layer_label, SIDE_COLUMN_W - 2);
+    lv_obj_align(layer_label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    widget_short_layer_init();
+}
+
+#else
+/* ------------------------------------------------------------------------- */
+/* Nửa phải                                                                    */
+/* ------------------------------------------------------------------------- */
+
+#if IS_ENABLED(CONFIG_ZMK_WIDGET_PERIPHERAL_STATUS)
+static struct zmk_widget_peripheral_status peripheral_status_widget;
+#endif
+
+static void create_peripheral_screen(lv_obj_t *screen) {
 #if IS_ENABLED(CONFIG_ZMK_WIDGET_PERIPHERAL_STATUS)
     zmk_widget_peripheral_status_init(&peripheral_status_widget, screen);
-    lv_obj_set_style_text_font(zmk_widget_peripheral_status_obj(&peripheral_status_widget),
-                               lv_theme_get_font_small(screen), LV_PART_MAIN);
     lv_obj_align(zmk_widget_peripheral_status_obj(&peripheral_status_widget), LV_ALIGN_TOP_LEFT, 0,
                  0);
 #endif
 
 #if IS_ENABLED(CONFIG_ZMK_WIDGET_BATTERY_STATUS)
     zmk_widget_battery_status_init(&battery_status_widget, screen);
-    lv_obj_set_style_text_font(zmk_widget_battery_status_obj(&battery_status_widget),
-                               lv_theme_get_font_small(screen), LV_PART_MAIN);
-    lv_obj_align(zmk_widget_battery_status_obj(&battery_status_widget), LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    lv_obj_align(zmk_widget_battery_status_obj(&battery_status_widget), LV_ALIGN_TOP_RIGHT, 0, 0);
 #endif
+
+    lv_obj_t *name_label = lv_label_create(screen);
+    lv_label_set_text(name_label, CONFIG_CUSTOM_OLED_NAME);
+    lv_obj_align(name_label, LV_ALIGN_BOTTOM_MID, 0, 0);
 }
 
 #endif /* IS_CENTRAL_HALF */

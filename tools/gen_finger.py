@@ -15,7 +15,7 @@ Chạy: python3 tools/gen_finger.py [--preview]
 import sys
 from pathlib import Path
 
-W, H = 32, 88  # W = chiều ngang thật (= chiều cao màn), H = chiều dọc thật
+W, H = 32, 76  # W = chiều ngang thật (= chiều cao màn), H = chiều dọc thật (cắt ở cổ tay)
 
 
 def draw(middle_top, flash=False):
