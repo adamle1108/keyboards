@@ -1,6 +1,9 @@
 # zmk-config cho Corne (OLED 128x32)
 
-Màn hình OLED hiển thị trạng thái mặc định của ZMK, cộng thêm chữ **duclv**: nửa trái ở giữa dòng trên, nửa phải chữ to ở giữa màn.
+Màn hình OLED hiển thị trạng thái mặc định của ZMK, cộng thêm chữ **duclv** ở giữa dòng trên của cả hai nửa.
+Nửa phải có thêm một con mèo pixel chạy theo tốc độ gõ (ước lượng từ phím bên phải, nhân đôi); ngừng gõ thì mèo ngồi.
+
+- Sửa hình mèo: các mảng `cat_*_art` trong `src/status_screen.c` (`#` là điểm sáng).
 
 - Đổi chữ: sửa `CONFIG_CUSTOM_OLED_NAME` trong `config/corne.conf`.
 - Đổi bố cục: sửa `src/status_screen.c`.
