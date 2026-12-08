@@ -3,8 +3,10 @@
  *
  * - Nửa trái (central): các widget trạng thái mặc định của ZMK (kết nối, pin, layer),
  *   thêm tên (CONFIG_CUSTOM_OLED_NAME, mặc định "duclv") ở giữa dòng trên.
- * - Nửa phải (peripheral): hình bàn tay giơ ngón giữa (src/finger_img.c, sinh bởi
- *   tools/gen_finger.py) chiếm phần lớn màn; kết nối và pin thu nhỏ ở mép trái.
+ * - Nửa phải (peripheral): hoạt hình bàn tay giơ ngón giữa (khung hình trong
+ *   src/finger_img.c, sinh bởi tools/gen_finger.py): nắm tay -> ngón giữa bật lên ->
+ *   tia sáng nhấp nháy -> giữ -> gập xuống, lặp lại. Kết nối và pin thu nhỏ ở mép trái.
+ *   Khi bàn phím rảnh (màn tắt) hoạt hình dừng ở khung giơ thẳng để đỡ tốn pin.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -14,6 +16,9 @@
 #include <zmk/display/widgets/battery_status.h>
 #include <zmk/display/widgets/layer_status.h>
 #include <zmk/display/status_screen.h>
+
+#include <zephyr/kernel.h>
+#include <zmk/activity.h>
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
@@ -63,13 +68,61 @@ static void create_central_screen(lv_obj_t *screen) {
 
 #else /* nửa phải */
 
-LV_IMG_DECLARE(finger_img);
+LV_IMG_DECLARE(finger_fist);
+LV_IMG_DECLARE(finger_half);
+LV_IMG_DECLARE(finger_full);
+LV_IMG_DECLARE(finger_flash);
+
+struct finger_step {
+    const lv_img_dsc_t *img;
+    uint16_t ms;
+};
+
+/* Một chu kỳ hoạt hình. */
+static const struct finger_step finger_steps[] = {
+    {&finger_fist, 900},  /* nắm tay */
+    {&finger_half, 70},   /* ngón giữa bật lên */
+    {&finger_full, 70},   /* giơ thẳng */
+    {&finger_flash, 200}, /* tia sáng nhấp nháy 3 lần */
+    {&finger_full, 200},  {&finger_flash, 200}, {&finger_full, 200},
+    {&finger_flash, 200}, {&finger_full, 900}, /* giữ */
+    {&finger_half, 70},                       /* gập xuống */
+};
+
+#define IDLE_POLL_MS 1000
+
+static lv_obj_t *finger_obj;
+static uint8_t finger_index;
+static bool finger_paused;
+
+static void finger_tick_cb(lv_timer_t *timer) {
+    if (zmk_activity_get_state() != ZMK_ACTIVITY_ACTIVE) {
+        /* Màn sắp tắt hoặc đã tắt: đứng yên ở khung giơ thẳng, kiểm tra thưa hơn. */
+        if (!finger_paused) {
+            finger_paused = true;
+            lv_img_set_src(finger_obj, &finger_full);
+        }
+        lv_timer_set_period(timer, IDLE_POLL_MS);
+        return;
+    }
+
+    if (finger_paused) {
+        finger_paused = false;
+        finger_index = 0;
+    }
+
+    const struct finger_step *step = &finger_steps[finger_index];
+    lv_img_set_src(finger_obj, step->img);
+    lv_timer_set_period(timer, step->ms);
+    finger_index = (finger_index + 1) % ARRAY_SIZE(finger_steps);
+}
 
 static void create_peripheral_screen(lv_obj_t *screen) {
     /* Bàn tay sát mép phải (đầu ngón tay hướng về phía đầu cắm cáp). */
-    lv_obj_t *finger = lv_img_create(screen);
-    lv_img_set_src(finger, &finger_img);
-    lv_obj_align(finger, LV_ALIGN_RIGHT_MID, 0, 0);
+    finger_obj = lv_img_create(screen);
+    lv_img_set_src(finger_obj, &finger_fist);
+    lv_obj_align(finger_obj, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_timer_create(finger_tick_cb, finger_steps[0].ms, NULL);
 
 #if IS_ENABLED(CONFIG_ZMK_WIDGET_PERIPHERAL_STATUS)
     zmk_widget_peripheral_status_init(&peripheral_status_widget, screen);

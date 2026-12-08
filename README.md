@@ -2,9 +2,9 @@
 
 Màn hình OLED:
 - Nửa trái: kết nối, pin, layer và chữ **duclv** ở giữa dòng trên.
-- Nửa phải: hình bàn tay giơ ngón giữa, kết nối và pin thu nhỏ ở mép trái.
+- Nửa phải: hoạt hình bàn tay giơ ngón giữa (nắm tay, ngón giữa bật lên, tia sáng nhấp nháy, gập xuống, lặp lại); kết nối và pin thu nhỏ ở mép trái. Khi bàn phím rảnh, hoạt hình dừng lại.
 
-- Sửa hình bàn tay: chỉnh `tools/gen_finger.py`, chạy `python3 tools/gen_finger.py --preview` để xem, rồi `python3 tools/gen_finger.py` để sinh lại `src/finger_img.c`.
+- Sửa hình/khung hình: chỉnh `tools/gen_finger.py`; nhịp hoạt hình ở mảng `finger_steps` trong `src/status_screen.c`. Sau khi chỉnh generator, chạy `python3 tools/gen_finger.py --preview` để xem, rồi `python3 tools/gen_finger.py` để sinh lại `src/finger_img.c`.
 - Đổi chữ: sửa `CONFIG_CUSTOM_OLED_NAME` trong `config/corne.conf`.
 - Đổi bố cục: sửa `src/status_screen.c`.
 - Keymap: chưa có `config/corne.keymap`, nên dùng keymap mặc định của ZMK cho Corne.
