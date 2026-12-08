@@ -93,7 +93,7 @@ def render(text):
 def emit_c(path, rows):
     h, w = len(rows), len(rows[0])
     stride = (w + 7) // 8
-    data = [0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]  # palette: đen, trắng
+    data = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF]  # palette: 0 = trong suốt, 1 = "đen" LVGL = điểm sáng trên OLED SSD1306
     for row in rows:
         packed = [0] * stride
         for x, v in enumerate(row):

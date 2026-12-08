@@ -131,13 +131,13 @@ static lv_obj_t *create_caps_box(lv_obj_t *screen, lv_coord_t x, lv_coord_t y) {
     lv_obj_t *box = lv_obj_create(screen);
     lv_obj_remove_style_all(box);
     lv_obj_set_size(box, 34, 10);
-    lv_obj_set_style_bg_color(box, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(box, lv_color_black(), LV_PART_MAIN); /* "đen" LVGL = sáng trên OLED */
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_pos(box, x, y);
 
     lv_obj_t *text = lv_label_create(box);
     lv_obj_set_style_text_font(text, &lv_font_unscii_8, LV_PART_MAIN);
-    lv_obj_set_style_text_color(text, lv_color_black(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(text, lv_color_white(), LV_PART_MAIN); /* chữ tối trên ô sáng */
     lv_label_set_text(text, "CAPS");
     lv_obj_align(text, LV_ALIGN_CENTER, 0, 0);
 

@@ -106,7 +106,7 @@ def emit_c(path):
         "",
     ]
     for name, img in FRAMES.items():
-        data = [0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]  # palette: đen, trắng
+        data = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF]  # palette: 0 = trong suốt, 1 = "đen" LVGL = điểm sáng trên OLED SSD1306
         for row in screen_pixels(img):
             packed = [0] * stride
             for x, v in enumerate(row):
