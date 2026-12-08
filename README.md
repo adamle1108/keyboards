@@ -1,10 +1,10 @@
 # zmk-config cho Corne (OLED 128x32)
 
-Màn hình OLED hiển thị trạng thái mặc định của ZMK, cộng thêm chữ **duclv** ở giữa dòng trên của cả hai nửa.
-Nửa phải có thêm một con mèo pixel chạy theo tốc độ gõ (ước lượng từ phím bên phải, nhân đôi); ngừng gõ thì mèo ngồi.
+Màn hình OLED:
+- Nửa trái: kết nối, pin, layer và chữ **duclv** ở giữa dòng trên.
+- Nửa phải: hình bàn tay giơ ngón giữa, kết nối và pin thu nhỏ ở mép trái.
 
-- Sửa hình mèo: các mảng `cat_*_art` trong `src/status_screen.c` (`#` là điểm sáng).
-
+- Sửa hình bàn tay: chỉnh `tools/gen_finger.py`, chạy `python3 tools/gen_finger.py --preview` để xem, rồi `python3 tools/gen_finger.py` để sinh lại `src/finger_img.c`.
 - Đổi chữ: sửa `CONFIG_CUSTOM_OLED_NAME` trong `config/corne.conf`.
 - Đổi bố cục: sửa `src/status_screen.c`.
 - Keymap: chưa có `config/corne.keymap`, nên dùng keymap mặc định của ZMK cho Corne.
