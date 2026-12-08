@@ -1,0 +1,4 @@
+config CUSTOM_OLED_NAME
+    string "Text shown on the Corne OLED"
+    default "duclv"
+    depends on ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
