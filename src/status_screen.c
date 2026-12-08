@@ -7,8 +7,8 @@
  *     dòng 2: ô CAPS sáng khi Caps Lock bật
  *     dòng 3: tên layer
  *   Khi bàn phím rảnh, hoạt hình dừng ở khung giơ thẳng để đỡ tốn pin.
- * - Nửa phải (peripheral): kết nối với nửa trái, % pin bằng số, tên
- *   (CONFIG_CUSTOM_OLED_NAME, mặc định "duclv") và ô CAPS.
+ * - Nửa phải (peripheral): kết nối với nửa trái, % pin bằng số, tên "Duc Le" vẽ bằng
+ *   font pixel (src/name_img.c, sinh bởi tools/gen_name.py) và ô CAPS.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -295,6 +295,8 @@ static void create_central_screen(lv_obj_t *screen) {
 static struct zmk_widget_peripheral_status peripheral_status_widget;
 #endif
 
+LV_IMG_DECLARE(name_img);
+
 static void layout_battery(bool charging) {
     /* Góc trên phải: [sạc] 76% */
     lv_obj_align(battery_label, LV_ALIGN_TOP_RIGHT, 0, 2);
@@ -310,9 +312,10 @@ static void create_peripheral_screen(lv_obj_t *screen) {
 
     create_battery_labels(screen);
 
-    lv_obj_t *name_label = lv_label_create(screen);
-    lv_label_set_text(name_label, CONFIG_CUSTOM_OLED_NAME);
-    lv_obj_align(name_label, LV_ALIGN_CENTER, 0, 1);
+    /* Tên vẽ bằng font pixel tự thiết kế (src/name_img.c, sinh bởi tools/gen_name.py). */
+    lv_obj_t *name = lv_img_create(screen);
+    lv_img_set_src(name, &name_img);
+    lv_obj_align(name, LV_ALIGN_CENTER, 0, 0);
 
     caps_box = create_caps_box(screen, 128 - 34, 32 - 10);
 
