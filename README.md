@@ -19,6 +19,6 @@ Màn hình OLED:
 - Keymap: `config/corne.keymap` (keymap mặc định của ZMK cho Corne, thêm tên layer Base/Lower/Raise để hiện trên màn).
 
 ## Build và nạp
-1. Đẩy repo lên GitHub, vào tab **Actions** và tải artifact `firmware`.
+1. Đẩy repo lên GitHub, vào tab **Actions** và tải artifact `corne_left`, `corne_right`. Chỉ sửa README hoặc `docs/` thì không build.
 2. Cắm nửa trái, bấm reset 2 lần, kéo `corne_left-nice_nano_v2-zmk.uf2` vào ổ `NICENANO`.
 3. Làm tương tự với nửa phải và file `corne_right-nice_nano_v2-zmk.uf2`.

@@ -1,6 +1,97 @@
 name: Build ZMK firmware
-on: [push, pull_request, workflow_dispatch]
+
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+# Có bản mới thì tự hủy bản đang build dở của cùng nhánh.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Repo này là một Zephyr module nên workspace của west phải nằm ngoài thư mục checkout.
+  BASE: /tmp/zmk-config
+  # Đường dẫn cố định để ccache nhận ra file đã biên dịch ở lần trước.
+  BUILD: /tmp/zmk-build
+  CCACHE_DIR: /tmp/ccache
+  CCACHE_MAXSIZE: 200M
+  CCACHE_COMPILERCHECK: content
 
 jobs:
   build:
-    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@v0.3
+    name: ${{ matrix.shield }}
+    runs-on: ubuntu-latest
+    container:
+      image: zmkfirmware/zmk-build-arm:stable
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Nửa trái (central) bật ZMK Studio để giữ keymap đã chỉnh bằng Studio (nếu có)
+          - shield: corne_left
+            west-args: -S studio-rpc-usb-uart
+            cmake-args: -DCONFIG_ZMK_STUDIO=y
+          - shield: corne_right
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy config
+        run: mkdir -p "$BASE" && cp -R config "$BASE/"
+
+      - name: Cache ZMK and Zephyr sources
+        id: west
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/zmk-config/modules/
+            /tmp/zmk-config/tools/
+            /tmp/zmk-config/zephyr/
+            /tmp/zmk-config/bootloader/
+            /tmp/zmk-config/zmk/
+          key: west-${{ hashFiles('config/west.yml') }}
+
+      - name: Cache compiled objects
+        uses: actions/cache@v4
+        with:
+          path: /tmp/ccache
+          key: ccache-${{ matrix.shield }}-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-${{ matrix.shield }}-
+
+      - name: West init
+        working-directory: /tmp/zmk-config
+        run: west init -l config
+
+      - name: West update
+        if: steps.west.outputs.cache-hit != 'true'
+        working-directory: /tmp/zmk-config
+        run: west update --fetch-opt=--filter=tree:0
+
+      - name: Build
+        working-directory: /tmp/zmk-config
+        run: |
+          west zephyr-export
+          # ccache 4.9 tìm file của --specs trong thư mục build, không thấy thì không lưu gì cả.
+          mkdir -p "$BUILD"
+          cp "$(find "$ZEPHYR_SDK_INSTALL_DIR"/arm-zephyr-eabi /opt/zephyr-sdk-*/arm-zephyr-eabi -name picolibc.specs 2>/dev/null | head -1)" "$BUILD/"
+          ccache --zero-stats
+          west build -s zmk/app -d "$BUILD" -b nice_nano_v2 ${{ matrix.west-args }} -- \
+            -DZMK_CONFIG="$BASE/config" -DSHIELD=${{ matrix.shield }} \
+            -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE" ${{ matrix.cmake-args }}
+          ccache --show-stats
+          cp "$BUILD/zephyr/zmk.uf2" "/tmp/${{ matrix.shield }}-nice_nano_v2-zmk.uf2"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.shield }}
+          path: /tmp/${{ matrix.shield }}-nice_nano_v2-zmk.uf2
+          if-no-files-found: error
