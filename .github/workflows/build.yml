@@ -2,9 +2,9 @@ name: Build ZMK firmware
 
 on:
   push:
-    paths-ignore: ["**.md", "docs/**"]
+    paths: ["keyboards/*/firmware/**", ".github/workflows/build.yml"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**"]
+    paths: ["keyboards/*/firmware/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 # Có bản mới thì tự hủy bản đang build dở của cùng nhánh.
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  # Repo này là một Zephyr module nên workspace của west phải nằm ngoài thư mục checkout.
+  # Thư mục firmware là một Zephyr module nên workspace của west phải nằm ngoài thư mục checkout.
   BASE: /tmp/zmk-config
   # Đường dẫn cố định để ccache nhận ra file đã biên dịch ở lần trước.
   BUILD: /tmp/zmk-build
@@ -35,10 +35,16 @@ jobs:
       matrix:
         include:
           # Nửa trái (central) bật ZMK Studio để giữ keymap đã chỉnh bằng Studio (nếu có)
-          - shield: corne_left
+          - keyboard: corne-v4
+            board: nice_nano_v2
+            shield: corne_left
             west-args: -S studio-rpc-usb-uart
             cmake-args: -DCONFIG_ZMK_STUDIO=y
-          - shield: corne_right
+          - keyboard: corne-v4
+            board: nice_nano_v2
+            shield: corne_right
+    env:
+      FIRMWARE: keyboards/${{ matrix.keyboard }}/firmware
     defaults:
       run:
         shell: bash
@@ -46,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Copy config
-        run: mkdir -p "$BASE" && cp -R config "$BASE/"
+        run: mkdir -p "$BASE" && cp -R "$FIRMWARE/config" "$BASE/"
 
       - name: Cache ZMK and Zephyr sources
         id: west
@@ -58,7 +64,7 @@ jobs:
             /tmp/zmk-config/zephyr/
             /tmp/zmk-config/bootloader/
             /tmp/zmk-config/zmk/
-          key: west-${{ hashFiles('config/west.yml') }}
+          key: west-${{ hashFiles(format('keyboards/{0}/firmware/config/west.yml', matrix.keyboard)) }}
 
       - name: Cache compiled objects
         uses: actions/cache@v4
@@ -84,14 +90,14 @@ jobs:
           mkdir -p "$BUILD"
           cp "$(find "$ZEPHYR_SDK_INSTALL_DIR"/arm-zephyr-eabi /opt/zephyr-sdk-*/arm-zephyr-eabi -name picolibc.specs 2>/dev/null | head -1)" "$BUILD/"
           ccache --zero-stats
-          west build -s zmk/app -d "$BUILD" -b nice_nano_v2 ${{ matrix.west-args }} -- \
+          west build -s zmk/app -d "$BUILD" -b ${{ matrix.board }} ${{ matrix.west-args }} -- \
             -DZMK_CONFIG="$BASE/config" -DSHIELD=${{ matrix.shield }} \
-            -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE" ${{ matrix.cmake-args }}
+            -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE/$FIRMWARE" ${{ matrix.cmake-args }}
           ccache --show-stats
-          cp "$BUILD/zephyr/zmk.uf2" "/tmp/${{ matrix.shield }}-nice_nano_v2-zmk.uf2"
+          cp "$BUILD/zephyr/zmk.uf2" "/tmp/${{ matrix.shield }}-${{ matrix.board }}-zmk.uf2"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.shield }}
-          path: /tmp/${{ matrix.shield }}-nice_nano_v2-zmk.uf2
+          path: /tmp/${{ matrix.shield }}-${{ matrix.board }}-zmk.uf2
           if-no-files-found: error

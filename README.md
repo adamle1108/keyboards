@@ -1,24 +1,11 @@
-# zmk-config cho Corne (OLED 128x32)
+# Bàn phím
 
-## Sơ đồ phím
+Firmware, sơ đồ phím và file in 3D của các bàn phím, mỗi bàn phím một thư mục trong `keyboards/`.
 
-![Sơ đồ phím Corne: lớp Base, Lower và Raise](docs/keymap.svg)
+| Bàn phím | Firmware | File in 3D |
+|---|---|---|
+| [Corne v4 không dây](keyboards/corne-v4) | [ZMK](keyboards/corne-v4/firmware) | [Case, plate, chân, nắp MCU](keyboards/corne-v4/case-3d) |
 
-- **LWR + A/S/D/F/G**: chọn máy Bluetooth BT1–BT5.
-- **LWR + B** (USB/BLE): chuyển qua lại giữa gõ qua cáp và gõ qua Bluetooth, dùng khi đang cắm cáp.
-- **LWR + Caps** (Xoá BT): xoá ghép đôi của kênh đang chọn, tránh bấm nhầm.
-
-## Màn hình
-
-Màn hình OLED:
-- Nửa trái, cột trái: kết nối (USB, hoặc ✓ đã nối / ✕ mất nối / bánh răng chờ ghép), biểu tượng sạc và % pin; ô **CAPS** sáng khi Caps Lock bật; tên layer (Base/Lower/Raise).
-- Nửa trái, bảng Bluetooth bên phải: ô sáng = profile đang chọn; vạch dưới ô: dài = đang nối, chấm = đã ghép, trống = chưa ghép. Dòng chữ trên là nơi đang gõ vào (`Go USB`, `Go BT1`) hoặc thao tác vừa bấm (`Chon BT1`, `Xoa BT1`). Dòng dưới là trạng thái Bluetooth (`Da noi`, `Mat noi`, `Cho ghep`; khi gõ qua USB thì là `BT1 noi`, `BT1 mat`, `BT1 cho`).
-- Nửa phải: kết nối với nửa trái, % pin và ô **CAPS**.
-
-- Đổi bố cục: sửa `src/status_screen.c`.
-- Keymap: `config/corne.keymap` (keymap mặc định của ZMK cho Corne, thêm tên layer Base/Lower/Raise để hiện trên màn).
-
-## Build và nạp
-1. Đẩy repo lên GitHub, vào tab **Actions** và tải artifact `corne_left`, `corne_right`. Chỉ sửa README hoặc `docs/` thì không build.
-2. Cắm nửa trái, bấm reset 2 lần, kéo `corne_left-nice_nano_v2-zmk.uf2` vào ổ `NICENANO`.
-3. Làm tương tự với nửa phải và file `corne_right-nice_nano_v2-zmk.uf2`.
+## Thêm bàn phím mới
+1. Tạo `keyboards/<tên>/` với `firmware/`, `case-3d/`, `docs/` và `README.md` theo mẫu của `corne-v4`.
+2. Thêm các dòng build của bàn phím đó vào `matrix` trong `.github/workflows/build.yml`.
