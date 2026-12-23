@@ -273,7 +273,12 @@ static void bt_panel_render(void) {
     char text[12];
     int target = s->action.profile + 1;
     if (s->action.seq == 0) {
-        snprintf(text, sizeof(text), "Kenh BT%d", s->profile + 1);
+        /* Bình thường: phím đang được gửi đi đâu. */
+        if (s->usb) {
+            snprintf(text, sizeof(text), "Go USB");
+        } else {
+            snprintf(text, sizeof(text), "Go BT%d", s->profile + 1);
+        }
     } else {
         switch (s->action.cmd) {
         case BT_SEL_CMD:
@@ -295,9 +300,17 @@ static void bt_panel_render(void) {
     }
     lv_label_set_text(bt_action_label, text);
 
-    lv_label_set_text(bt_status_label, (s->connected & BIT(s->profile)) ? "Da noi"
-                                       : (s->bonded & BIT(s->profile))  ? "Mat noi"
-                                                                        : "Cho ghep");
+    bool connected = s->connected & BIT(s->profile);
+    bool bonded = s->bonded & BIT(s->profile);
+    if (s->usb) {
+        /* Đang gõ qua cáp: ghi rõ đây là trạng thái của Bluetooth, không phải của cáp. */
+        lv_label_set_text_fmt(bt_status_label, "BT%d %s", s->profile + 1,
+                              connected ? "noi"
+                              : bonded  ? "mat"
+                                        : "cho");
+    } else {
+        lv_label_set_text(bt_status_label, connected ? "Da noi" : bonded ? "Mat noi" : "Cho ghep");
+    }
 }
 
 static void bt_action_timeout_cb(lv_timer_t *timer) {
@@ -320,6 +333,9 @@ static void bt_update_cb(struct bt_state state) {
     } else {
         /* Không có phím mới: giữ thao tác đang hiện, hoặc 0 nếu đã hết giờ. */
         state.action.seq = bt_shown.action.seq;
+        if (state.usb != bt_shown.usb) {
+            state.action.seq = 0; /* vừa đổi USB <-> Bluetooth: hiện ngay nơi gõ mới */
+        }
     }
     bt_shown = state;
 

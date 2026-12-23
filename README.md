@@ -12,7 +12,7 @@
 
 Màn hình OLED:
 - Nửa trái, cột trái: kết nối (USB, hoặc ✓ đã nối / ✕ mất nối / bánh răng chờ ghép), biểu tượng sạc và % pin; ô **CAPS** sáng khi Caps Lock bật; tên layer (Base/Lower/Raise).
-- Nửa trái, bảng Bluetooth bên phải: ô sáng = profile đang chọn; vạch dưới ô: dài = đang nối, chấm = đã ghép, trống = chưa ghép. Hai dòng chữ là profile (`Kenh BT1`) hoặc thao tác vừa bấm (`Chon BT1`, `Xoa BT1`), và trạng thái (`Da noi`, `Mat noi`, `Cho ghep`).
+- Nửa trái, bảng Bluetooth bên phải: ô sáng = profile đang chọn; vạch dưới ô: dài = đang nối, chấm = đã ghép, trống = chưa ghép. Dòng chữ trên là nơi đang gõ vào (`Go USB`, `Go BT1`) hoặc thao tác vừa bấm (`Chon BT1`, `Xoa BT1`). Dòng dưới là trạng thái Bluetooth (`Da noi`, `Mat noi`, `Cho ghep`; khi gõ qua USB thì là `BT1 noi`, `BT1 mat`, `BT1 cho`).
 - Nửa phải: kết nối với nửa trái, % pin và ô **CAPS**.
 
 - Đổi bố cục: sửa `src/status_screen.c`.
