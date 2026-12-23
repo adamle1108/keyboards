@@ -5,6 +5,7 @@
 ![Sơ đồ phím Corne: lớp Base, Lower và Raise](docs/keymap.svg)
 
 - **LWR + A/S/D/F/G**: chọn máy Bluetooth BT1–BT5.
+- **LWR + X** (Gõ BLE) / **LWR + C** (Gõ USB): chọn gõ qua Bluetooth hay qua cáp, dùng khi đang cắm cáp.
 - **LWR + Caps** (Xoá BT): xoá ghép đôi của kênh đang chọn, tránh bấm nhầm.
 
 ## Màn hình
