@@ -1,17 +1,14 @@
 /*
  * Màn hình OLED 128x32 cho Corne.
  *
- * - Nửa trái (central): hoạt hình bàn tay giơ ngón giữa (khung hình trong
- *   src/finger_img.c, sinh bởi tools/gen_finger.py). Cột trạng thái bên trái:
+ * - Nửa trái (central). Cột trạng thái bên trái:
  *     dòng 1: đang gõ qua đâu (biểu tượng USB, hoặc trạng thái BT: dấu tích = đã nối,
  *             dấu x = mất nối, bánh răng = chờ ghép đôi), biểu tượng sạc, % pin bằng số
- *     dòng 2: ô CAPS sáng khi Caps Lock bật, "B1".."B5" = profile Bluetooth đang chọn
+ *     dòng 2: ô CAPS sáng khi Caps Lock bật
  *     dòng 3: tên layer
- *   Khi giữ layer có phím &bt BT_SEL, bấm phím Bluetooth, hoặc kết nối thay đổi, bảng
- *   Bluetooth tạm thay bàn tay: 5 ô profile, thao tác vừa làm và trạng thái kết nối.
- *   Khi bàn phím rảnh, hoạt hình dừng ở khung giơ thẳng để đỡ tốn pin.
- * - Nửa phải (peripheral): kết nối với nửa trái, % pin bằng số, tên "Duc Le" vẽ bằng
- *   font pixel (src/name_img.c, sinh bởi tools/gen_name.py) và ô CAPS.
+ *   Bên phải là bảng Bluetooth: 5 ô profile, profile đang chọn hoặc thao tác vừa bấm, và
+ *   trạng thái kết nối.
+ * - Nửa phải (peripheral): kết nối với nửa trái, % pin bằng số và ô CAPS.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -25,7 +22,6 @@
 #include <zmk/display/widgets/peripheral_status.h>
 #include <zmk/display/status_screen.h>
 #include <zmk/display.h>
-#include <zmk/activity.h>
 #include <zmk/battery.h>
 #include <zmk/usb.h>
 #include <zmk/event_manager.h>
@@ -173,7 +169,7 @@ static void create_battery_labels(lv_obj_t *screen) {
 /* Nửa trái                                                                    */
 /* ------------------------------------------------------------------------- */
 
-#define SIDE_COLUMN_W 52 /* phần màn bên trái bàn tay */
+#define SIDE_COLUMN_W 52 /* phần màn bên trái bảng Bluetooth */
 
 static void layout_battery(bool charging) {
     /* Dòng 1: [kết nối] [sạc] 87% */
@@ -215,63 +211,12 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_short_layer, struct short_layer_state, short_
                             short_layer_get_state)
 ZMK_SUBSCRIPTION(widget_short_layer, zmk_layer_state_changed);
 
-/* --- Hoạt hình bàn tay --- */
-
-LV_IMG_DECLARE(finger_fist);
-LV_IMG_DECLARE(finger_half);
-LV_IMG_DECLARE(finger_full);
-LV_IMG_DECLARE(finger_flash);
-
-struct finger_step {
-    const lv_img_dsc_t *img;
-    uint16_t ms;
-};
-
-/* Một chu kỳ hoạt hình. */
-static const struct finger_step finger_steps[] = {
-    {&finger_fist, 900},  /* nắm tay */
-    {&finger_half, 70},   /* ngón giữa bật lên */
-    {&finger_full, 70},   /* giơ thẳng */
-    {&finger_flash, 200}, /* tia sáng nhấp nháy 3 lần */
-    {&finger_full, 200},  {&finger_flash, 200}, {&finger_full, 200},
-    {&finger_flash, 200}, {&finger_full, 900}, /* giữ */
-    {&finger_half, 70},                       /* gập xuống */
-};
-
-#define IDLE_POLL_MS 1000
-
-static lv_obj_t *finger_obj;
-static uint8_t finger_index;
-static bool finger_paused;
-
-static void finger_tick_cb(lv_timer_t *timer) {
-    if (zmk_activity_get_state() != ZMK_ACTIVITY_ACTIVE) {
-        /* Màn sắp tắt hoặc đã tắt: đứng yên ở khung giơ thẳng, kiểm tra thưa hơn. */
-        if (!finger_paused) {
-            finger_paused = true;
-            lv_img_set_src(finger_obj, &finger_full);
-        }
-        lv_timer_set_period(timer, IDLE_POLL_MS);
-        return;
-    }
-
-    if (finger_paused) {
-        finger_paused = false;
-        finger_index = 0;
-    }
-
-    const struct finger_step *step = &finger_steps[finger_index];
-    lv_img_set_src(finger_obj, step->img);
-    lv_timer_set_period(timer, step->ms);
-    finger_index = (finger_index + 1) % ARRAY_SIZE(finger_steps);
-}
-
 /* --- Bluetooth: profile đang chọn, trạng thái và thao tác vừa bấm --- */
 
 #define BT_SLOTS MIN(ZMK_BLE_PROFILE_COUNT, 5)
 #define BT_PANEL_W (128 - SIDE_COLUMN_W)
 #define BT_SLOT_PITCH 15
-#define BT_POPUP_MS 2500 /* bảng còn hiện bao lâu sau thao tác hoặc sau khi kết nối đổi */
+#define BT_ACTION_MS 2500 /* thao tác vừa bấm hiện bao lâu */
 
 struct bt_action {
     uint8_t seq; /* tăng mỗi lần bấm, để bấm lại đúng profile đang chọn vẫn có phản hồi */
@@ -285,21 +230,18 @@ struct bt_state {
     uint8_t bonded;    /* bitmask: profile đã ghép đôi */
     uint8_t connected; /* bitmask: profile đang kết nối */
     bool usb;          /* đang gõ qua USB */
-    bool layer_has_bt; /* layer đang giữ có phím chọn profile */
 };
 
 static struct bt_action bt_last_action;
 
 static lv_obj_t *output_label;
-static lv_obj_t *profile_label;
 static lv_obj_t *bt_panel;
 static lv_obj_t *bt_slot[BT_SLOTS];
 static lv_obj_t *bt_slot_bar[BT_SLOTS];
 static lv_obj_t *bt_action_label;
 static lv_obj_t *bt_status_label;
-static lv_timer_t *bt_popup_timer;
+static lv_timer_t *bt_action_timer;
 static struct bt_state bt_shown;
-static bool bt_popup;
 
 static bool is_bt_binding(const struct zmk_behavior_binding *binding) {
     return binding != NULL && binding->behavior_dev != NULL &&
@@ -311,25 +253,8 @@ static bool is_transparent(const struct zmk_behavior_binding *binding) {
            strcmp(binding->behavior_dev, DEVICE_DT_NAME(DT_NODELABEL(trans))) == 0;
 }
 
-static bool top_layer_has_bt_select(void) {
-    zmk_keymap_layer_id_t layer = zmk_keymap_layer_index_to_id(zmk_keymap_highest_layer_active());
-    for (int i = 0; i < ZMK_KEYMAP_LEN; i++) {
-        const struct zmk_behavior_binding *binding = zmk_keymap_get_layer_binding_at_idx(layer, i);
-        if (is_bt_binding(binding) && binding->param1 == BT_SEL_CMD) {
-            return true;
-        }
-    }
-    return false;
-}
-
 static void bt_panel_render(void) {
     const struct bt_state *s = &bt_shown;
-
-    if (!bt_popup && !s->layer_has_bt) {
-        lv_obj_add_flag(bt_panel, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(finger_obj, LV_OBJ_FLAG_HIDDEN);
-        return;
-    }
 
     for (int i = 0; i < BT_SLOTS; i++) {
         bool active = i == s->profile;
@@ -347,7 +272,7 @@ static void bt_panel_render(void) {
     /* Font unscii_8 chỉ có ASCII nên chữ không dấu; tối đa 9 ký tự. */
     char text[12];
     int target = s->action.profile + 1;
-    if (!bt_popup || s->action.seq == 0) {
+    if (s->action.seq == 0) {
         snprintf(text, sizeof(text), "Kenh BT%d", s->profile + 1);
     } else {
         switch (s->action.cmd) {
@@ -373,51 +298,35 @@ static void bt_panel_render(void) {
     lv_label_set_text(bt_status_label, (s->connected & BIT(s->profile)) ? "Da noi"
                                        : (s->bonded & BIT(s->profile))  ? "Mat noi"
                                                                         : "Cho ghep");
-
-    lv_obj_add_flag(finger_obj, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(bt_panel, LV_OBJ_FLAG_HIDDEN);
 }
 
-static void bt_popup_timeout_cb(lv_timer_t *timer) {
+static void bt_action_timeout_cb(lv_timer_t *timer) {
     lv_timer_pause(timer);
-    bt_popup = false;
-    bt_shown.action.seq = 0; /* lần hiện sau do kết nối đổi thì không nhắc lại thao tác cũ */
+    bt_shown.action.seq = 0;
     bt_panel_render();
 }
 
 static void bt_update_cb(struct bt_state state) {
     static uint8_t handled_seq;
-    static bool initialized;
 
     if (bt_panel == NULL) {
         return;
     }
 
-    bool new_action = state.action.seq != handled_seq;
-    bool link_changed = state.profile != bt_shown.profile ||
-                        ((state.bonded ^ bt_shown.bonded) & BIT(state.profile)) ||
-                        ((state.connected ^ bt_shown.connected) & BIT(state.profile));
-    uint8_t shown_seq = bt_shown.action.seq;
-
-    bt_shown = state;
-    if (new_action) {
+    if (state.action.seq != handled_seq) {
         handled_seq = state.action.seq;
+        lv_timer_reset(bt_action_timer);
+        lv_timer_resume(bt_action_timer);
     } else {
-        bt_shown.action.seq = shown_seq;
+        /* Không có phím mới: giữ thao tác đang hiện, hoặc 0 nếu đã hết giờ. */
+        state.action.seq = bt_shown.action.seq;
     }
-    if (initialized && (new_action || link_changed)) {
-        bt_popup = true;
-        lv_timer_reset(bt_popup_timer);
-        lv_timer_resume(bt_popup_timer);
-    }
-    initialized = true;
+    bt_shown = state;
 
     lv_label_set_text(output_label, state.usb                                    ? LV_SYMBOL_USB
                                     : (state.connected & BIT(state.profile)) ? LV_SYMBOL_OK
                                     : (state.bonded & BIT(state.profile))    ? LV_SYMBOL_CLOSE
                                                                              : LV_SYMBOL_SETTINGS);
-    lv_label_set_text_fmt(profile_label, "B%d", state.profile + 1);
-
     bt_panel_render();
 }
 
@@ -426,7 +335,6 @@ static struct bt_state bt_get_state(const zmk_event_t *eh) {
         .action = bt_last_action,
         .profile = zmk_ble_active_profile_index(),
         .usb = zmk_endpoints_selected().transport == ZMK_TRANSPORT_USB,
-        .layer_has_bt = top_layer_has_bt_select(),
     };
     for (int i = 0; i < BT_SLOTS; i++) {
         if (!zmk_ble_profile_is_open(i)) {
@@ -442,7 +350,6 @@ static struct bt_state bt_get_state(const zmk_event_t *eh) {
 ZMK_DISPLAY_WIDGET_LISTENER(widget_bt, struct bt_state, bt_update_cb, bt_get_state)
 ZMK_SUBSCRIPTION(widget_bt, zmk_ble_active_profile_changed);
 ZMK_SUBSCRIPTION(widget_bt, zmk_endpoint_changed);
-ZMK_SUBSCRIPTION(widget_bt, zmk_layer_state_changed);
 
 /*
  * ZMK không phát sự kiện khi chọn lại đúng profile đang dùng hoặc xóa profile trống, nên tự
@@ -495,7 +402,6 @@ static void create_bt_panel(lv_obj_t *screen) {
     lv_obj_remove_style_all(bt_panel);
     lv_obj_set_size(bt_panel, BT_PANEL_W, 32);
     lv_obj_set_pos(bt_panel, SIDE_COLUMN_W, 0);
-    lv_obj_add_flag(bt_panel, LV_OBJ_FLAG_HIDDEN);
 
     for (int i = 0; i < BT_SLOTS; i++) {
         bt_slot[i] = lv_label_create(bt_panel);
@@ -515,26 +421,15 @@ static void create_bt_panel(lv_obj_t *screen) {
     bt_action_label = create_bt_text(bt_panel, 13);
     bt_status_label = create_bt_text(bt_panel, 22);
 
-    bt_popup_timer = lv_timer_create(bt_popup_timeout_cb, BT_POPUP_MS, NULL);
-    lv_timer_pause(bt_popup_timer);
+    bt_action_timer = lv_timer_create(bt_action_timeout_cb, BT_ACTION_MS, NULL);
+    lv_timer_pause(bt_action_timer);
 }
 
 static void create_central_screen(lv_obj_t *screen) {
-    /* Bàn tay sát mép phải (đầu ngón tay hướng về phía đầu cắm cáp). */
-    finger_obj = lv_img_create(screen);
-    lv_img_set_src(finger_obj, &finger_fist);
-    lv_obj_align(finger_obj, LV_ALIGN_RIGHT_MID, 0, 0);
-    lv_timer_create(finger_tick_cb, finger_steps[0].ms, NULL);
-
     output_label = lv_label_create(screen);
     lv_obj_set_style_text_font(output_label, lv_theme_get_font_small(screen), LV_PART_MAIN);
     lv_label_set_text(output_label, "");
     lv_obj_set_pos(output_label, 0, 0);
-
-    profile_label = lv_label_create(screen);
-    lv_obj_set_style_text_font(profile_label, &lv_font_unscii_8, LV_PART_MAIN);
-    lv_label_set_text(profile_label, "");
-    lv_obj_set_pos(profile_label, 36, 13);
 
     create_bt_panel(screen);
 
@@ -562,8 +457,6 @@ static void create_central_screen(lv_obj_t *screen) {
 static struct zmk_widget_peripheral_status peripheral_status_widget;
 #endif
 
-LV_IMG_DECLARE(name_img);
-
 static void layout_battery(bool charging) {
     /* Góc trên phải: [sạc] 76% */
     lv_obj_align(battery_label, LV_ALIGN_TOP_RIGHT, 0, 2);
@@ -578,11 +471,6 @@ static void create_peripheral_screen(lv_obj_t *screen) {
 #endif
 
     create_battery_labels(screen);
-
-    /* Tên vẽ bằng font pixel tự thiết kế (src/name_img.c, sinh bởi tools/gen_name.py). */
-    lv_obj_t *name = lv_img_create(screen);
-    lv_img_set_src(name, &name_img);
-    lv_obj_align(name, LV_ALIGN_CENTER, 0, 0);
 
     caps_box = create_caps_box(screen, 128 - 34, 32 - 10);
 
