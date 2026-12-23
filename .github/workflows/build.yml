@@ -2,9 +2,9 @@ name: Build ZMK firmware
 
 on:
   push:
-    paths: ["keyboards/*/firmware/**", ".github/workflows/build.yml"]
+    paths: ["*/firmware/**", ".github/workflows/build.yml"]
   pull_request:
-    paths: ["keyboards/*/firmware/**", ".github/workflows/build.yml"]
+    paths: ["*/firmware/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 # Có bản mới thì tự hủy bản đang build dở của cùng nhánh.
@@ -44,7 +44,7 @@ jobs:
             board: nice_nano_v2
             shield: corne_right
     env:
-      FIRMWARE: keyboards/${{ matrix.keyboard }}/firmware
+      FIRMWARE: ${{ matrix.keyboard }}/firmware
     defaults:
       run:
         shell: bash
@@ -64,7 +64,7 @@ jobs:
             /tmp/zmk-config/zephyr/
             /tmp/zmk-config/bootloader/
             /tmp/zmk-config/zmk/
-          key: west-${{ hashFiles(format('keyboards/{0}/firmware/config/west.yml', matrix.keyboard)) }}
+          key: west-${{ hashFiles(format('{0}/firmware/config/west.yml', matrix.keyboard)) }}
 
       - name: Cache compiled objects
         uses: actions/cache@v4
